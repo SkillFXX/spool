@@ -1,0 +1,49 @@
+/* Styles globaux : couleurs, reset, grille de l'application. Le reste est dans chaque composant. */
+:root {
+  --bg: #000; --panel: #121212; --hover: #1f1f1f; --hover2: #2a2a2a;
+  --text: #fff; --dim: #b3b3b3; --green: #1ed760; --red: #f3727f;
+  /* colonnes des listes de titres : # · titre · album · état du téléchargement · actions.
+     minmax(0,…) : un titre long ne force jamais la largeur d'une colonne. */
+  --cols: 40px minmax(0, 6fr) minmax(0, 4fr) 140px 112px;
+  --album: block;
+  font-family: "Inter Variable", "Inter", "Segoe UI", system-ui, sans-serif;
+}
+html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.4; overflow: hidden; font-feature-settings: "calt", "kern", "cv11";
+  display: grid; gap: 8px; padding: 0 8px 8px;
+  grid-template-rows: 64px minmax(0, 1fr) 76px;
+  grid-template-columns: 340px minmax(0, 1fr) auto;
+  grid-template-areas: "top top top" "lib main now" "player player player";
+}
+#app { display: contents; }
+/* Zone centrale étroite (panneaux ouverts, petite fenêtre) : on masque la colonne Album pour garder les titres lisibles. */
+main { container-type: inline-size; }
+@container (max-width: 780px) { .page { --cols: 40px minmax(0, 1fr) 140px 112px; --album: none; } }
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
+input, select { font: inherit; }
+h1, h2, h3 { font-weight: 800; }
+button:focus-visible, a:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+img { display: block; }
+::-webkit-scrollbar { width: 12px; }
+::-webkit-scrollbar-thumb { background: #ffffff33; border-radius: 6px; border: 3px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-thumb:hover { background-color: #ffffff55; }
+
+/* barres de progression et de volume */
+input[type=range] { -webkit-appearance: none; appearance: none; height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--f, #fff) var(--p, 0%), #4d4d4d var(--p, 0%)); outline: 0; cursor: pointer; flex: 1; }
+input[type=range]:hover { --f: var(--green); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; border-radius: 50%; background: #fff; opacity: 0; }
+input[type=range]:hover::-webkit-slider-thumb { opacity: 1; }
+
+/* bouton rond à icône, utilisé partout */
+.icon { color: var(--dim); display: inline-grid; place-items: center; height: 32px; min-width: 32px; border-radius: 50%; }
+.icon { transition: color .15s; }
+.icon:hover { color: var(--text); }
+.icon.on, .icon.liked { color: var(--green); }
+
+@media (max-width: 800px) {
+  body { grid-template-columns: minmax(0, 1fr); grid-template-areas: "top" "main" "player"; }
+}

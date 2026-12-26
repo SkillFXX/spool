@@ -1,0 +1,15 @@
+services:
+  spool:
+    build: .
+    ports: ["8484:8484"]
+    volumes:
+      - spool-data:/data          # base, pochettes
+      - ./music:/data/music       # ta bibliothèque, des fichiers m4a rangés par artiste
+    environment:
+      SPOOL_COUNTRY: fr           # pays des charts
+      SPOOL_WORKERS: 2            # téléchargements simultanés
+      SPOOL_AUTOCHARTS: 20        # titres téléchargés par chart (0 = désactivé)
+      # LASTFM_API_KEY: ""        # optionnel, clé gratuite : https://www.last.fm/api/account/create
+    restart: unless-stopped
+volumes:
+  spool-data:

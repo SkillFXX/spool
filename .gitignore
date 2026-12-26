@@ -1,0 +1,14 @@
+data/
+music/
+spool.exe
+spool
+web/node_modules/
+web/dist/
+.old-web/
+.claude/
+*.db
+*.db-shm
+*.db-wal
+*.bak-avant-comptes
+cookies*.txt
+.env
