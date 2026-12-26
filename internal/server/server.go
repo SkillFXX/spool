@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"spool/internal/cleaner"
+	"spool/internal/lyrics"
 	"strconv"
 	"time"
 
@@ -30,6 +31,7 @@ type Deps struct {
 	Hub     *events.Hub
 	Health  *health.Checker
 	Cleaner *cleaner.Cleaner
+	Lyrics  *lyrics.Client
 	Cfg     config.Config
 	Web     fs.FS
 }
@@ -70,6 +72,7 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("POST /api/tracks/{ref}/retry", s.user(s.retry))
 	mux.HandleFunc("POST /api/tracks/{ref}/source", s.user(s.setSource))
 	mux.HandleFunc("GET /api/tracks/{ref}/next", s.user(s.next))
+	mux.HandleFunc("GET /api/tracks/{ref}/lyrics", s.user(s.lyrics))
 	mux.HandleFunc("GET /api/stream/{id}", s.user(s.stream))
 	mux.HandleFunc("GET /api/cover/{id}", s.user(s.cover))
 

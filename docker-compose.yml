@@ -9,7 +9,7 @@ services:
       SPOOL_COUNTRY: fr           # pays des charts
       SPOOL_WORKERS: 2            # téléchargements simultanés
       SPOOL_AUTOCHARTS: 20        # titres téléchargés par chart (0 = désactivé)
-      # LASTFM_API_KEY: ""        # optionnel, clé gratuite : https://www.last.fm/api/account/create
+      # LASTFM_API_KEY: ""        # optionnel : une clé API demande un abonnement Last.fm Pro
     restart: unless-stopped
 volumes:
   spool-data:

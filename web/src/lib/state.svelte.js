@@ -6,6 +6,7 @@ export const app = $state({
   queue: [], idx: -1, current: null,
   pending: null, // morceau demandé mais pas encore prêt : l'ancien continue de jouer en attendant
   shuffle: false, repeat: 'off', // repeat : off | all | one
+  lyricsOpen: false, // vue plein écran des paroles
   radio: false, // la suite de la file est générée (titres similaires) et se renouvelle à chaque titre
   playlists: [], likedCount: 0,
   nowOpen: false, message: '',
@@ -82,7 +83,7 @@ export function resetState() {
   stopEvents();
   playToken++;
   audio.pause(); audio.removeAttribute('src'); audio.load();
-  Object.assign(app, { queue: [], idx: -1, current: null, pending: null, radio: false, playlists: [], likedCount: 0, nowOpen: false, message: '', rev: 0 });
+  Object.assign(app, { queue: [], idx: -1, current: null, pending: null, radio: false, lyricsOpen: false, playlists: [], likedCount: 0, nowOpen: false, message: '', rev: 0 });
   Object.assign(player, { time: 0, dur: 0, paused: true });
   Object.assign(home, { sections: [], charts: [], at: 0, dirty: false, loading: false });
   resumeAt = 0; restoring = false;

@@ -16,7 +16,8 @@
 - **Tags automatiques** : titre, artiste, album, année, pochette et BPM, via l'API publique de Deezer.
 - **Zéro attente** : les titres probables sont préparés avant la lecture, et la radio infinie enchaîne des recommandations déjà prêtes.
 - **Recommandations** qui croisent tes écoutes, Deezer et Last.fm (optionnel), avec la raison affichée pour chaque proposition. Elles peuvent proposer des titres absents de ta bibliothèque.
-- **Classements automatiques** (Deezer, Apple Music), rafraîchis toutes les 6 heures.
+- **Paroles synchronisées** (LRCLIB, sans clé) : bouton micro dans le lecteur, la ligne chantée est mise en avant et un clic sur une ligne y emmène la lecture.
+- **Classements** (Deezer, Apple Music) sur l'accueil, rafraîchis toutes les 6 heures, à ajouter à ta bibliothèque si tu veux.
 - **Comptes multiples** : chacun a ses playlists, ses likes et ses recommandations. L'administrateur voit l'état des services, la place prise et gère les utilisateurs.
 - **Léger** : un seul binaire Go, SQLite, aucune dépendance à lancer en dehors de yt-dlp et ffmpeg.
 
@@ -34,6 +35,8 @@ Pour développer l'interface avec rechargement instantané : lancer `go run .` p
 
 Ou avec Docker : `docker compose up -d`.
 
+**Plus simple qu'une commande à rallonge** : copie `.env.example` en `.env` (dans le dossier où tu lances Spool) et remplis-y tes variables. Spool le lit au démarrage ; une variable définie dans le terminal reste prioritaire. `.env` est exclu de git.
+
 | Variable | Défaut | Rôle |
 |---|---|---|
 | `SPOOL_ADDR` | `:8484` | adresse d'écoute |
@@ -42,7 +45,7 @@ Ou avec Docker : `docker compose up -d`.
 | `SPOOL_COUNTRY` | `fr` | pays des charts |
 | `SPOOL_WORKERS` | `2` | téléchargements simultanés |
 | `SPOOL_AUTOCHARTS` | `20` | titres téléchargés par chart, `0` pour désactiver |
-| `LASTFM_API_KEY` | – | active les recommandations Last.fm (optionnel) |
+| `LASTFM_API_KEY` | – | active les recommandations Last.fm (optionnel ; Last.fm exige un abonnement Pro pour créer une clé) |
 | `SPOOL_COOKIES_FILE` | – | fichier `cookies.txt` pour passer l'anti-bot de YouTube (voir ci-dessous) |
 | `SPOOL_COOKIES_FROM` | – | ou navigateur dont lire les cookies (`firefox`, `chrome`…) |
 
@@ -53,13 +56,15 @@ Ou avec Docker : `docker compose up -d`.
 
 Au premier lancement, l'interface demande de **créer le compte administrateur**. Les playlists et titres likés qui existaient avant les comptes lui sont rattachés (une copie de sauvegarde de la base est faite : `data/spool.db.bak-avant-comptes`).
 
-- Chaque utilisateur a **ses playlists, ses likes, son historique** et donc ses propres recommandations. Les classements automatiques sont communs à tous ; la musique téléchargée aussi (un titre n'est jamais téléchargé deux fois).
+- Chaque utilisateur a **ses playlists, ses likes, son historique** et donc ses propres recommandations. La musique téléchargée est commune à tous (un titre n'est jamais téléchargé deux fois).
 - L'administrateur (menu de l'avatar → *Administration*) voit l'**état de tous les services** (yt-dlp, ffmpeg, cookies, YouTube, Deezer, Apple Music, Last.fm), la **musique téléchargée et la place prise**, et **gère les comptes** (créer, changer le mot de passe, passer admin, supprimer).
 - Mots de passe hachés (bcrypt), session par cookie `HttpOnly` de 30 jours. Derrière un reverse proxy HTTPS, transmettre `X-Forwarded-Proto: https` pour que le cookie soit `Secure`.
 
 ## Nettoyage automatique du disque
 
 Dans *Administration → Bibliothèque*, l'administrateur peut activer un nettoyage et fixer une taille maximale. Une fois la limite dépassée, Spool supprime les fichiers **écoutés il y a le plus longtemps** (puis les moins écoutés) jusqu'à repasser à 90 % de la limite. Il vérifie toutes les 10 minutes. Sont épargnés : ce qui a moins de 24 h, et, au choix, les titres likés et ceux des playlists. Un titre supprimé reste connu : il se retélécharge s'il est relancé.
+
+**Les classements** (Deezer, Apple Music) vivent sur l'accueil, comme sur Spotify : ils ne sont pas dans ta bibliothèque tant que tu ne les y ajoutes pas (bouton *Ajouter à la bibliothèque* sur leur page). La copie ajoutée t'appartient et n'est plus synchronisée. En arrière-plan, Spool prépare tout de même les premiers titres de chaque classement pour qu'ils démarrent sans attente (`SPOOL_AUTOCHARTS`, `0` pour désactiver).
 
 ## Stack
 
@@ -114,6 +119,7 @@ exclusion de ce que tu viens d'écouter. Chaque proposition affiche **pourquoi**
 | Deezer | 8 requêtes/s (rafale de 4) ; leur limite : 50 par 5 s | réponses gardées 3 min, appels identiques fusionnés, pause de 5 s puis un nouvel essai si le quota est dépassé |
 | Last.fm | 3 requêtes/s (rafale de 2) ; leur limite : ~5/s | – |
 | YouTube / SoundCloud (yt-dlp) | 1 commande toutes les 0,8 s (rafale de 3) + 2 téléchargements en parallèle | – |
+| LRCLIB (paroles) | 3 requêtes/s (rafale de 3) | résultat gardé en base ; un titre sans paroles n'est recherché qu'une fois par semaine |
 | Apple Music (classements) | 1 requête par classement toutes les 3 h | un seul chargement à la fois, pause de 2 min après un échec |
 
 Côté interface, l'accueil reste en mémoire : il n'est redemandé (en silence) qu'au bout de 5 minutes, ou 30 s après avoir écouté quelque chose.

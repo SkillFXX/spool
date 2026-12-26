@@ -20,7 +20,7 @@ Ordonnée par rapport valeur / effort. Les points d'extension existent déjà da
 - [ ] **« Ça ressemble à ce que j'écoutais le soir »** : signaux d'horaire dans l'historique.
 
 ## Évolutions annoncées
-- [ ] **Paroles** : LRCLIB (API ouverte, paroles synchronisées) ; stockage `.lrc` à côté du fichier.
+- [x] **Paroles** : LRCLIB, paroles synchronisées, gardées en base : fait.
 - [ ] **BPM / tonalité** : Deezer fournit un BPM partiel ; compléter par analyse locale (`aubio` / `essentia`) en tâche de fond.
 - [ ] **Mix entre morceaux (crossfade, DJ)** : crossfade côté client dès maintenant (Web Audio, deux `<audio>`), puis calage au BPM avec les points d'entrée/sortie.
 - [ ] **Clips** : télécharger la vidéo à la demande depuis la même source (le résolveur la connaît déjà), mode « clip » dans le lecteur.

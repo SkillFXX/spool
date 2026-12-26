@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"spool/internal/lyrics"
 	"strings"
 	"sync"
 	"time"
@@ -32,6 +33,7 @@ type Checker struct {
 	Res *resolver.Resolver
 	DZ  *catalog.Deezer
 	LFM *catalog.LastFM // nil si non configuré
+	Lyr *lyrics.Client
 }
 
 // Run lance toutes les vérifications en parallèle (chacune a sa limite de temps).
@@ -49,6 +51,7 @@ func (c *Checker) Run(ctx context.Context) []Check {
 		{"Recherche YouTube", "Téléchargement", c.youtube},
 		{"Deezer (catalogue, similaires)", "Catalogues", c.deezer},
 		{"Apple Music (classements)", "Catalogues", c.apple},
+		{"LRCLIB (paroles)", "Catalogues", c.lrclib},
 		{"Last.fm (recommandations)", "Catalogues", c.lastfm},
 	}
 	out := make([]Check, len(jobs))
@@ -154,4 +157,11 @@ func (c *Checker) lastfm(ctx context.Context) (string, string) {
 		return "error", err.Error()
 	}
 	return "ok", "clé API valide"
+}
+
+func (c *Checker) lrclib(ctx context.Context) (string, string) {
+	if err := c.Lyr.Ping(ctx); err != nil {
+		return "error", err.Error()
+	}
+	return "ok", "API publique joignable"
 }

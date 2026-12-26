@@ -12,6 +12,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"spool/internal/cleaner"
+	"spool/internal/lyrics"
 	"syscall"
 	"time"
 
@@ -66,8 +67,10 @@ func run(cfg config.Config) error {
 	lib := &library.Service{St: st, DZ: dz, DL: dl}
 	lfm := catalog.NewLastFM(cfg.LastFMKey)
 	eng := reco.New(st, dz, lfm)
-	checker := &health.Checker{Cfg: cfg, St: st, Res: res, DZ: dz, LFM: lfm}
+	lyr := lyrics.New()
+	checker := &health.Checker{Cfg: cfg, St: st, Res: res, DZ: dz, LFM: lfm, Lyr: lyr}
 
+	st.RemoveSharedCharts()
 	dl.Start(ctx)
 	gc := cleaner.New(st)
 	go gc.Loop(ctx)
@@ -76,7 +79,7 @@ func run(cfg config.Config) error {
 	}
 
 	web, _ := fs.Sub(webFS, "web/dist")
-	srv := &http.Server{Addr: cfg.Addr, Handler: server.New(server.Deps{Lib: lib, Reco: eng, Charts: charts, Hub: hub, Health: checker, Cleaner: gc, Cfg: cfg, Web: web})}
+	srv := &http.Server{Addr: cfg.Addr, Handler: server.New(server.Deps{Lib: lib, Reco: eng, Charts: charts, Hub: hub, Health: checker, Cleaner: gc, Lyrics: lyr, Cfg: cfg, Web: web})}
 	go func() {
 		<-ctx.Done()
 		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)

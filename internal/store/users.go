@@ -247,3 +247,37 @@ func (s *Store) Exec(query string, args ...any) error {
 	_, err := s.db.Exec(query, args...)
 	return err
 }
+
+// ---- paroles (cache) ----
+
+type StoredLyrics struct {
+	Found, Instrumental bool
+	Synced, Plain       string
+	FetchedAt           int64
+}
+
+// Lyrics renvoie les paroles gardées pour un titre (ok = false si jamais cherchées).
+func (s *Store) Lyrics(trackID int64) (l StoredLyrics, ok bool) {
+	err := s.db.QueryRow(`SELECT found, instrumental, synced, plain, fetched_at FROM lyrics WHERE track_id=?`, trackID).
+		Scan(&l.Found, &l.Instrumental, &l.Synced, &l.Plain, &l.FetchedAt)
+	return l, err == nil
+}
+
+func (s *Store) SaveLyrics(trackID int64, l StoredLyrics) error {
+	_, err := s.db.Exec(`INSERT INTO lyrics(track_id, found, instrumental, synced, plain, fetched_at) VALUES(?,?,?,?,?,?)
+		ON CONFLICT(track_id) DO UPDATE SET found=excluded.found, instrumental=excluded.instrumental,
+		synced=excluded.synced, plain=excluded.plain, fetched_at=excluded.fetched_at`,
+		trackID, l.Found, l.Instrumental, l.Synced, l.Plain, time.Now().Unix())
+	return err
+}
+
+// RemoveSharedCharts supprime, une seule fois, les playlists de classement que les anciennes versions créaient
+// automatiquement pour tout le monde. Un classement s'ajoute désormais à la bibliothèque à la demande.
+func (s *Store) RemoveSharedCharts() {
+	if s.Setting("shared_charts_removed", "0") == "1" {
+		return
+	}
+	if _, err := s.db.Exec(`DELETE FROM playlists WHERE user_id=0 AND kind='chart'`); err == nil {
+		_ = s.SetSetting("shared_charts_removed", "1")
+	}
+}

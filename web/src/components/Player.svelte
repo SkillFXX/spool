@@ -49,6 +49,7 @@
   </div>
 
   <div class="right">
+    <button class={["icon", app.lyricsOpen && "on"]} title="Paroles" onclick={() => (app.lyricsOpen = !app.lyricsOpen)}><Icon name="lyrics" size={20} /></button>
     <button class={["icon", app.nowOpen && "on"]} title="Vue « À l'écoute »" onclick={() => (app.nowOpen = !app.nowOpen)}><Icon name="now" size={20} /></button>
     <Icon name="volume" size={20} />
     <input class="vol" type="range" min="0" max="100" value={player.volume * 100} style:--p="{player.volume * 100}%" oninput={(e) => setVolume(e.currentTarget.value / 100)} />

@@ -1,5 +1,5 @@
 // Package autopilot maintient la bibliothèque "vivante" sans action de l'utilisateur :
-// il rafraîchit les classements (Apple, Deezer) en playlists et télécharge les meilleurs titres.
+// il rafraîchit les classements (Apple, Deezer) et télécharge à l'avance leurs meilleurs titres.
 package autopilot
 
 import (
@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"spool/internal/catalog"
+	"spool/internal/downloader"
 	"spool/internal/library"
 )
 
@@ -34,6 +35,9 @@ func (p *Pilot) Run(ctx context.Context) {
 	}
 }
 
+// SyncCharts rafraîchit les classements et télécharge à l'avance leurs premiers titres (en tâche de fond),
+// pour qu'ils soient prêts quand on les lance depuis l'accueil. Aucune playlist n'est créée : un classement
+// n'entre dans la bibliothèque que si l'utilisateur l'y ajoute lui-même.
 func (p *Pilot) SyncCharts(ctx context.Context) {
 	for _, ch := range p.Charts.Defaults() {
 		tracks, err := p.Charts.Tracks(ctx, ch.ID, 50)
@@ -41,10 +45,14 @@ func (p *Pilot) SyncCharts(ctx context.Context) {
 			slog.Warn("chart indisponible", "chart", ch.Name, "err", err)
 			continue
 		}
-		if _, err := p.Lib.SavePlaylist(ctx, 0, "chart", ch.Name, "Mis à jour automatiquement", tracks, p.Prefetch); err != nil {
-			slog.Warn("chart non enregistré", "chart", ch.Name, "err", err)
-			continue
+		for i, m := range tracks {
+			if i >= p.Prefetch {
+				break
+			}
+			if t, err := p.Lib.Ensure(ctx, m); err == nil && t != nil {
+				p.Lib.DL.Enqueue(t.ID, downloader.PrioBackground)
+			}
 		}
-		slog.Info("chart synchronisé", "chart", ch.Name, "titres", len(tracks))
+		slog.Info("chart préparé", "chart", ch.Name, "titres", len(tracks))
 	}
 }

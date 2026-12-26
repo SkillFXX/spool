@@ -1,10 +1,13 @@
-// Package config lit la configuration depuis les variables d'environnement.
+// Package config lit la configuration depuis les variables d'environnement,
+// complétées par un fichier `.env` (une ligne `CLE=valeur`) placé dans le dossier de lancement.
 package config
 
 import (
+	"bufio"
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 )
 
 type Config struct {
@@ -22,6 +25,7 @@ type Config struct {
 }
 
 func Load() Config {
+	loadDotEnv(".env")
 	data := absPath(env("SPOOL_DATA", "data"))
 	return Config{
 		Addr:        env("SPOOL_ADDR", ":8484"),
@@ -59,4 +63,32 @@ func envInt(k string, def int) int {
 		return v
 	}
 	return def
+}
+
+// loadDotEnv lit un fichier .env s'il existe. Une variable déjà définie dans l'environnement n'est jamais écrasée.
+// Format : CLE=valeur, guillemets facultatifs, lignes vides et commentaires (#) ignorés.
+func loadDotEnv(path string) {
+	f, err := os.Open(path)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	sc := bufio.NewScanner(f)
+	for sc.Scan() {
+		line := strings.TrimSpace(strings.TrimPrefix(sc.Text(), "\ufeff"))
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		k, v, ok := strings.Cut(line, "=")
+		k, v = strings.TrimSpace(strings.TrimPrefix(k, "export ")), strings.TrimSpace(v)
+		if !ok || k == "" {
+			continue
+		}
+		if len(v) >= 2 && (v[0] == '"' && v[len(v)-1] == '"' || v[0] == '\'' && v[len(v)-1] == '\'') {
+			v = v[1 : len(v)-1]
+		}
+		if _, set := os.LookupEnv(k); !set {
+			os.Setenv(k, v)
+		}
+	}
 }
