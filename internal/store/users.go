@@ -209,3 +209,41 @@ func (s *Store) Counts() (tracks, ready, playlists int) {
 }
 
 func (s *Store) Ping() error { return s.db.Ping() }
+
+// ---- réglages (clé/valeur) ----
+
+func (s *Store) Setting(key, def string) string {
+	var v string
+	if err := s.db.QueryRow(`SELECT value FROM settings WHERE key=?`, key).Scan(&v); err != nil {
+		return def
+	}
+	return v
+}
+
+func (s *Store) SetSetting(key, value string) error {
+	_, err := s.db.Exec(`INSERT INTO settings(key, value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, key, value)
+	return err
+}
+
+// EvictionCandidates : morceaux téléchargés qu'on peut supprimer, du plus délaissé au plus récent.
+// Ordre : écouté il y a le plus longtemps (jamais écouté : date d'ajout), puis le moins écouté.
+// Ceux utilisés après `notAfter` (secondes Unix) sont épargnés, de même que les likés et ceux des playlists
+// personnelles si demandé.
+func (s *Store) EvictionCandidates(keepLiked, keepPlaylists bool, notAfter int64) ([]*model.Track, error) {
+	q := `SELECT ` + trackCols + ` FROM tracks WHERE status='ready' AND file_path<>''
+		AND COALESCE(NULLIF(last_played,0), added_at) < ?`
+	if keepLiked {
+		q += ` AND id NOT IN (SELECT track_id FROM likes)`
+	}
+	if keepPlaylists {
+		q += ` AND id NOT IN (SELECT pt.track_id FROM playlist_tracks pt JOIN playlists p ON p.id=pt.playlist_id WHERE p.kind='user')`
+	}
+	q += ` ORDER BY COALESCE(NULLIF(last_played,0), added_at) ASC, play_count ASC`
+	return s.many(q, notAfter)
+}
+
+// Exec exécute une requête d'entretien (utilisé surtout par les tests).
+func (s *Store) Exec(query string, args ...any) error {
+	_, err := s.db.Exec(query, args...)
+	return err
+}

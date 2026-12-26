@@ -51,12 +51,13 @@ type Result struct {
 
 // Les requêtes sont essayées dans l'ordre ; on s'arrête dès qu'un résultat est excellent.
 // 1) YouTube : "Artiste - Titre" fait remonter les chaînes "Topic" (audio officiel)
-// 2) YouTube : variante explicitement "audio"
+// 2) YouTube : « provided to youtube » (Topic), puis variante explicitement "audio"
 // 3) SoundCloud en dernier recours
 func queries(w match.Want) []struct{ prefix, text string } {
 	base := w.Artist + " - " + w.Title
 	return []struct{ prefix, text string }{
 		{"ytsearch8", base},
+		{"ytsearch8", base + " provided to youtube"}, // fait remonter les chaînes « Topic » générées par YouTube
 		{"ytsearch8", base + " official audio"},
 		{"scsearch5", w.Artist + " " + w.Title},
 	}
@@ -111,6 +112,8 @@ func (r *Resolver) search(ctx context.Context, prefix, text string) ([]match.Can
 			Channel    string  `json:"channel"`
 			Uploader   string  `json:"uploader"`
 			Duration   float64 `json:"duration"`
+			Verified   bool    `json:"channel_is_verified"`
+			Views      int64   `json:"view_count"`
 		} `json:"entries"`
 	}
 	if err := json.Unmarshal(out, &res); err != nil {
@@ -133,7 +136,7 @@ func (r *Resolver) search(ctx context.Context, prefix, text string) ([]match.Can
 		if e.ID == "" || u == "" {
 			continue
 		}
-		cands = append(cands, match.Candidate{ID: source + ":" + e.ID, Title: e.Title, Channel: ch, URL: u, Duration: e.Duration, Source: source})
+		cands = append(cands, match.Candidate{ID: source + ":" + e.ID, Title: e.Title, Channel: ch, URL: u, Duration: e.Duration, Source: source, Verified: e.Verified, Views: e.Views})
 	}
 	return cands, nil
 }

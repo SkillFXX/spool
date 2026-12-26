@@ -45,6 +45,10 @@ CREATE INDEX IF NOT EXISTS tracks_isrc   ON tracks(isrc) WHERE isrc != '';
 CREATE INDEX IF NOT EXISTS tracks_source ON tracks(source_id) WHERE source_id != '';
 CREATE INDEX IF NOT EXISTS tracks_status ON tracks(status);
 
+CREATE TABLE IF NOT EXISTS settings (
+	key   TEXT PRIMARY KEY,
+	value TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS playlists (
 	id          INTEGER PRIMARY KEY,
 	name        TEXT NOT NULL,

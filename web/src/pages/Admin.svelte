@@ -47,6 +47,34 @@
     try { await api('/admin/tracks/' + t.id, { method: 'DELETE' }); toast('Fichier supprimé'); loadLib(); } catch (e) { toast(e.message); }
   }
 
+  // ---- nettoyage automatique du disque ----
+  let gc = $state(null);       // { settings, preview, last }
+  let gcForm = $state({ enabled: false, gb: 20, keepLiked: true, keepPlaylists: true });
+  let gcBusy = $state(false);
+  async function loadGC() {
+    try {
+      gc = await api('/admin/gc');
+      const s = gc.settings;
+      gcForm = { enabled: s.enabled, gb: s.maxBytes ? Math.round((s.maxBytes / 2 ** 30) * 10) / 10 : 20, keepLiked: s.keepLiked, keepPlaylists: s.keepPlaylists };
+    } catch (e) { toast(e.message); }
+  }
+  async function saveGC() {
+    gcBusy = true;
+    try {
+      gc = await api('/admin/gc', { method: 'PUT', body: { enabled: gcForm.enabled, maxBytes: Math.round(gcForm.gb * 2 ** 30), keepLiked: gcForm.keepLiked, keepPlaylists: gcForm.keepPlaylists } });
+      toast(gcForm.enabled ? 'Nettoyage automatique activé' : 'Réglages enregistrés');
+      loadLib();
+    } catch (e) { toast(e.message); }
+    gcBusy = false;
+  }
+  async function runGC() {
+    const p = gc?.preview;
+    if (!confirm(`Supprimer maintenant ${plural(p.removed, 'fichier', 'fichiers')} (${bytes(p.freed)}) ?\nIls restent connus et se retéléchargent s'ils sont relancés.`)) return;
+    gcBusy = true;
+    try { const r = await api('/admin/gc/run', { method: 'POST' }); toast(`${plural(r.removed, 'fichier supprimé', 'fichiers supprimés')} · ${bytes(r.freed)} libérés`); await loadGC(); loadLib(); } catch (e) { toast(e.message); }
+    gcBusy = false;
+  }
+
   // ---- utilisateurs ----
   let users = $state(null);
   let nu = $state({ username: '', password: '', role: 'user' });
@@ -81,7 +109,7 @@
   // Charge chaque onglet à sa première ouverture.
   $effect(() => {
     if (tab === 'services' && !checks && !checking) runChecks();
-    if (tab === 'library' && !lib) loadLib();
+    if (tab === 'library' && !lib) { loadLib(); loadGC(); }
     if (tab === 'users' && !users) loadUsers();
   });
 </script>
@@ -132,6 +160,29 @@
           <div><b>{lib.active}</b><span>téléchargements en cours</span></div>
         </div>
         <p class="path">Dossier : <code>{lib.musicDir}</code></p>
+
+        <h3>Nettoyage automatique</h3>
+        <div class="gc">
+          <label class="sw"><input type="checkbox" bind:checked={gcForm.enabled} /> <span>Libérer de la place automatiquement</span></label>
+          <p class="hint">Quand la musique dépasse la taille choisie, Spool supprime d'abord les titres <b>écoutés il y a le plus longtemps</b> (puis les moins écoutés), jusqu'à repasser à 90 % de la limite. Un titre supprimé reste connu : il se retélécharge s'il est relancé. Rien de ce qui a moins de 24 h n'est touché.</p>
+          <div class="row">
+            <label>Taille maximale <input class="num" type="number" min="0.1" step="0.5" bind:value={gcForm.gb} /> Go</label>
+            <label class="sw"><input type="checkbox" bind:checked={gcForm.keepLiked} /> <span>Garder les titres likés</span></label>
+            <label class="sw"><input type="checkbox" bind:checked={gcForm.keepPlaylists} /> <span>Garder les titres des playlists</span></label>
+          </div>
+          <div class="row">
+            <button class="btn primary" disabled={gcBusy} onclick={saveGC}>Enregistrer</button>
+            {#if gc?.settings.maxBytes}
+              {#if gc.preview.removed > 0}
+                <span class="hint">Maintenant : {bytes(gc.preview.before)} utilisés, {plural(gc.preview.removed, 'fichier serait supprimé', 'fichiers seraient supprimés')} ({bytes(gc.preview.freed)}).</span>
+                <button class="btn small" disabled={gcBusy || !gc.settings.enabled} title={gc.settings.enabled ? '' : 'Active le nettoyage pour le lancer'} onclick={runGC}>Nettoyer maintenant</button>
+              {:else}
+                <span class="hint">Maintenant : {bytes(gc.preview.before)} utilisés, rien à supprimer.{gc.preview.before > gc.preview.target ? ' (Les titres restants sont protégés.)' : ''}</span>
+              {/if}
+            {/if}
+          </div>
+          {#if gc?.last?.removed}<p class="hint">Dernier nettoyage : {plural(gc.last.removed, 'fichier supprimé', 'fichiers supprimés')}, {bytes(gc.last.freed)} libérés, le {dateFr(gc.last.at)}.</p>{/if}
+        </div>
         {#if lib.missing}<p class="warn">{plural(lib.missing, 'fichier est introuvable', 'fichiers sont introuvables')} sur le disque (supprimés à la main ?).</p>{/if}
 
         {#if lib.failed.length}
@@ -242,5 +293,13 @@
   .role.admin { background: #1ed7601f; color: var(--green); }
   .new { display: flex; gap: 10px; flex-wrap: wrap; }
   .new input { flex: 1; min-width: 160px; }
+  .gc { background: #ffffff0f; border-radius: 8px; padding: 16px 18px; display: flex; flex-direction: column; gap: 14px; }
+  .gc .row { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+  .gc .hint { color: var(--dim); font-size: 13px; margin: 0; }
+  .gc .hint b { color: var(--text); font-weight: 600; }
+  .sw { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+  .sw input { accent-color: var(--green); width: 16px; height: 16px; }
+  .num { width: 84px; height: 34px; padding: 0 10px; margin: 0 6px; border-radius: 6px; border: 1px solid #727272; background: #1a1a1a; color: var(--text); outline: 0; }
+  .num:focus { border-color: var(--green); }
   .err { color: var(--red); background: #f3727f1a; border-radius: 6px; padding: 10px 12px; margin-top: 10px; }
 </style>

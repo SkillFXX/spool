@@ -4,7 +4,7 @@
   import Cover from './Cover.svelte';
   import Eq from './Eq.svelte';
   import StatusBadge from './StatusBadge.svelte';
-  import { playList, togglePlay, player, isCurrent, isPending, isLiked, toggleLike } from '../lib/state.svelte.js';
+  import { playList, playRadio, togglePlay, player, isCurrent, isPending, isLiked, toggleLike } from '../lib/state.svelte.js';
   import { openTrackMenu } from '../lib/menu.svelte.js';
   import { fmt } from '../lib/api.js';
 
@@ -17,7 +17,7 @@
   const liked = $derived(isLiked(t));
   const showsPause = $derived(current && !player.paused && !pending);
   // Le titre en cours : un clic le met en pause / le relance. Les autres : on le lance.
-  const activate = () => (current && !pending ? togglePlay() : playList(list, i));
+  const activate = () => (current && !pending ? togglePlay() : ctx.radio ? playRadio(t) : playList(list, i));
 </script>
 
 <div class={["row", current && "playing", pending && "pending"]} role="row" tabindex="-1" ondblclick={activate} oncontextmenu={(e) => openTrackMenu(e, t, ctx)}>

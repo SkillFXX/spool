@@ -55,7 +55,7 @@
         {/each}
       </Shelf>
     {/if}
-    {#if results.length}<h2 class="titles">Titres</h2><TrackTable list={results} />{/if}
+    {#if results.length}<h2 class="titles">Titres</h2><TrackTable list={results} ctx={{ radio: true }} />{/if}
   {:else}
     <div class="msg">Aucun résultat pour « {route.a} »</div>
   {/if}

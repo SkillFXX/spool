@@ -57,6 +57,10 @@ Au premier lancement, l'interface demande de **créer le compte administrateur**
 - L'administrateur (menu de l'avatar → *Administration*) voit l'**état de tous les services** (yt-dlp, ffmpeg, cookies, YouTube, Deezer, Apple Music, Last.fm), la **musique téléchargée et la place prise**, et **gère les comptes** (créer, changer le mot de passe, passer admin, supprimer).
 - Mots de passe hachés (bcrypt), session par cookie `HttpOnly` de 30 jours. Derrière un reverse proxy HTTPS, transmettre `X-Forwarded-Proto: https` pour que le cookie soit `Secure`.
 
+## Nettoyage automatique du disque
+
+Dans *Administration → Bibliothèque*, l'administrateur peut activer un nettoyage et fixer une taille maximale. Une fois la limite dépassée, Spool supprime les fichiers **écoutés il y a le plus longtemps** (puis les moins écoutés) jusqu'à repasser à 90 % de la limite. Il vérifie toutes les 10 minutes. Sont épargnés : ce qui a moins de 24 h, et, au choix, les titres likés et ceux des playlists. Un titre supprimé reste connu : il se retélécharge s'il est relancé.
+
 ## Stack
 
 **Go + SQLite + Svelte 5.** Un seul binaire (l'interface compilée y est embarquée), pas de CGO. Node n'est nécessaire que pour *construire*

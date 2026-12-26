@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"spool/internal/cleaner"
 	"strconv"
 	"time"
 
@@ -23,13 +24,14 @@ import (
 )
 
 type Deps struct {
-	Lib    *library.Service
-	Reco   *reco.Engine
-	Charts *catalog.Charts
-	Hub    *events.Hub
-	Health *health.Checker
-	Cfg    config.Config
-	Web    fs.FS
+	Lib     *library.Service
+	Reco    *reco.Engine
+	Charts  *catalog.Charts
+	Hub     *events.Hub
+	Health  *health.Checker
+	Cleaner *cleaner.Cleaner
+	Cfg     config.Config
+	Web     fs.FS
 }
 
 type Server struct {
@@ -86,6 +88,9 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("GET /api/admin/health", s.admin(s.adminHealth))
 	mux.HandleFunc("GET /api/admin/library", s.admin(s.adminLibrary))
 	mux.HandleFunc("DELETE /api/admin/tracks/{id}", s.admin(s.adminDeleteTrack))
+	mux.HandleFunc("GET /api/admin/gc", s.admin(s.adminGC))
+	mux.HandleFunc("PUT /api/admin/gc", s.admin(s.adminGCSave))
+	mux.HandleFunc("POST /api/admin/gc/run", s.admin(s.adminGCRun))
 	mux.HandleFunc("GET /api/admin/users", s.admin(s.adminUsers))
 	mux.HandleFunc("POST /api/admin/users", s.admin(s.adminCreateUser))
 	mux.HandleFunc("PATCH /api/admin/users/{id}", s.admin(s.adminUpdateUser))

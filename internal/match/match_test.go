@@ -80,3 +80,19 @@ func TestNormalizeConcurrent(t *testing.T) {
 		<-done
 	}
 }
+
+func TestScoreOfficialChannelBeatsFanUpload(t *testing.T) {
+	w := Want{Artist: "Keen' V", Title: "Petite Emilie", Duration: 203}
+	official := Candidate{Title: "KEEN'V - Petite Emilie", Channel: "Keen'v", Duration: 212, Source: "youtube", Verified: true, Views: 24_000_000}
+	fan := Candidate{Title: "Petite Emilie - Keen'v", Channel: "Black Canary", Duration: 203, Source: "youtube", Views: 237_000}
+	piano := Candidate{Title: "Petite Emilie - Keen'V (piano add)", Channel: "Arnaud Braun", Duration: 203, Source: "soundcloud"}
+	so, _ := Score(w, official)
+	sf, _ := Score(w, fan)
+	sp, _ := Score(w, piano)
+	if so <= sf {
+		t.Errorf("la chaîne officielle (%v) devrait battre l'envoi d'un fan (%v)", so, sf)
+	}
+	if sp >= MinScore {
+		t.Errorf("la version piano (%v) devrait passer sous le seuil %d", sp, MinScore)
+	}
+}

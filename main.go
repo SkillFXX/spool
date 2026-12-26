@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"spool/internal/cleaner"
 	"syscall"
 	"time"
 
@@ -68,12 +69,14 @@ func run(cfg config.Config) error {
 	checker := &health.Checker{Cfg: cfg, St: st, Res: res, DZ: dz, LFM: lfm}
 
 	dl.Start(ctx)
+	gc := cleaner.New(st)
+	go gc.Loop(ctx)
 	if cfg.AutoCharts > 0 {
 		go (&autopilot.Pilot{Lib: lib, Charts: charts, Prefetch: cfg.AutoCharts}).Run(ctx)
 	}
 
 	web, _ := fs.Sub(webFS, "web/dist")
-	srv := &http.Server{Addr: cfg.Addr, Handler: server.New(server.Deps{Lib: lib, Reco: eng, Charts: charts, Hub: hub, Health: checker, Cfg: cfg, Web: web})}
+	srv := &http.Server{Addr: cfg.Addr, Handler: server.New(server.Deps{Lib: lib, Reco: eng, Charts: charts, Hub: hub, Health: checker, Cleaner: gc, Cfg: cfg, Web: web})}
 	go func() {
 		<-ctx.Done()
 		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)

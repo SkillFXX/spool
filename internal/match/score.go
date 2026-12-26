@@ -21,6 +21,8 @@ type Candidate struct {
 	URL      string
 	Duration float64
 	Source   string // "youtube", "soundcloud"
+	Verified bool   // chaîne certifiée par la plateforme (artiste, label)
+	Views    int64
 }
 
 // Mots qui trahissent une autre version que l'audio original, avec leur pénalité.
@@ -32,7 +34,14 @@ var penalties = map[string]float64{
 	"teaser": 40, "trailer": 40, "shorts": 30, "acoustic": 25, "piano version": 40,
 	"official video": 30, "music video": 30, "clip officiel": 30, "clip": 30, "video": 20,
 	"mix": 20, "concert": 40, "performance": 30, "behind the scenes": 50,
+	"extrait": 40, "extract": 40, "snippet": 40, "preview": 40, "edit": 20, "piano": 30, "mp3": 40, "www": 40,
+	"versions": 25, "demo": 30, "lyrics": 5, "non officiel": 40, "unofficial": 40,
 }
+
+// Mots courants qui ne signalent pas une autre version : ignorés dans le décompte des « mots en trop ».
+var harmless = map[string]bool{"official": true, "audio": true, "officiel": true, "officielle": true, "hd": true, "hq": true,
+	"original": true, "version": true, "album": true, "single": true, "lyrics": true, "paroles": true, "ft": true, "feat": true,
+	"featuring": true, "with": true, "avec": true, "topic": true, "provided": true, "by": true}
 
 // MinScore est le score en dessous duquel on préfère échouer plutôt que télécharger une mauvaise version.
 const MinScore = 50
@@ -103,7 +112,32 @@ func Score(w Want, c Candidate) (float64, []string) {
 		add(8, "audio")
 	}
 
-	// 5. Pénalités sur les autres versions.
+	// 5. Fiabilité de la source : une chaîne certifiée qui porte le nom de l'artiste est presque toujours
+	// la bonne ; sinon, les vues départagent les envois de fans.
+	if c.Verified {
+		if artist != "" && strings.Contains(channel, artist) {
+			add(30, "chaîne officielle de l'artiste")
+		} else {
+			add(8, "chaîne certifiée")
+		}
+	}
+	switch {
+	case c.Views >= 1_000_000:
+		add(10, "très écouté")
+	case c.Views >= 100_000:
+		add(6, "écouté")
+	case c.Views >= 10_000:
+		add(3, "quelques écoutes")
+	}
+	if c.Source == "soundcloud" {
+		add(-10, "SoundCloud : souvent des montages d'internautes")
+	}
+	// Mots en trop dans le titre (ex : « piano add », « versions 2015 ») : signe d'une version modifiée.
+	if extra := extraWords(w, c); extra > 0 {
+		add(-math.Min(float64(extra)*5, 20), fmt.Sprintf("%d mot(s) en trop dans le titre", extra))
+	}
+
+	// 6. Pénalités sur les autres versions.
 	for word, p := range penalties {
 		key := " " + word + " "
 		if strings.Contains(ct, key) && !strings.Contains(wt, key) {
@@ -112,3 +146,31 @@ func Score(w Want, c Candidate) (float64, []string) {
 	}
 	return s, why
 }
+
+// extraWords compte les mots du titre de la vidéo qui ne viennent ni de l'artiste, ni du titre voulu,
+// ni de la liste des mots anodins. Les pénalités déjà listées ne sont pas comptées deux fois.
+func extraWords(w Want, c Candidate) int {
+	known := map[string]bool{}
+	for _, t := range Tokens(w.Title) {
+		known[t] = true
+	}
+	for _, t := range Tokens(CleanTitle(w.Title)) {
+		known[t] = true
+	}
+	for _, t := range Tokens(w.Artist) {
+		known[t] = true
+	}
+	n := 0
+	for _, t := range Tokens(c.Title) {
+		if known[t] || harmless[t] || penalizedWord(t) || len(t) < 2 {
+			continue
+		}
+		if t[0] >= '0' && t[0] <= '9' && len(t) != 4 { // numéros, durées…
+			continue
+		}
+		n++
+	}
+	return n
+}
+
+func penalizedWord(t string) bool { _, ok := penalties[t]; return ok }

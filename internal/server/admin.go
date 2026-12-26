@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"spool/internal/cleaner"
 	"strings"
 
 	"spool/internal/auth"
@@ -257,4 +258,37 @@ func (s *Server) adminDeleteUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// ---- nettoyage automatique du disque ----
+
+func (s *Server) adminGC(w http.ResponseWriter, r *http.Request) {
+	preview, err := s.Cleaner.Run(true) // aperçu : ce qui serait supprimé maintenant
+	if err != nil {
+		fail(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, map[string]any{"settings": s.Cleaner.Settings(), "preview": preview, "last": s.Cleaner.Last()})
+}
+
+func (s *Server) adminGCSave(w http.ResponseWriter, r *http.Request) {
+	var in cleaner.Settings
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(&in); err != nil {
+		fail(w, http.StatusBadRequest, err)
+		return
+	}
+	if err := s.Cleaner.Save(in); err != nil {
+		fail(w, http.StatusBadRequest, err)
+		return
+	}
+	s.adminGC(w, r)
+}
+
+func (s *Server) adminGCRun(w http.ResponseWriter, r *http.Request) {
+	rep, err := s.Cleaner.Run(false)
+	if err != nil {
+		fail(w, http.StatusBadRequest, err)
+		return
+	}
+	writeJSON(w, rep)
 }

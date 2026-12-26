@@ -6,6 +6,7 @@ export const app = $state({
   queue: [], idx: -1, current: null,
   pending: null, // morceau demandé mais pas encore prêt : l'ancien continue de jouer en attendant
   shuffle: false, repeat: 'off', // repeat : off | all | one
+  radio: false, // la suite de la file est générée (titres similaires) et se renouvelle à chaque titre
   playlists: [], likedCount: 0,
   nowOpen: false, message: '',
   rev: 0, // incrémenté quand le contenu d'une playlist change : les pages se rechargent
@@ -81,7 +82,7 @@ export function resetState() {
   stopEvents();
   playToken++;
   audio.pause(); audio.removeAttribute('src'); audio.load();
-  Object.assign(app, { queue: [], idx: -1, current: null, pending: null, playlists: [], likedCount: 0, nowOpen: false, message: '', rev: 0 });
+  Object.assign(app, { queue: [], idx: -1, current: null, pending: null, radio: false, playlists: [], likedCount: 0, nowOpen: false, message: '', rev: 0 });
   Object.assign(player, { time: 0, dur: 0, paused: true });
   Object.assign(home, { sections: [], charts: [], at: 0, dirty: false, loading: false });
   resumeAt = 0; restoring = false;
@@ -139,7 +140,7 @@ function persist() {
   try {
     localStorage.setItem(storeKey, JSON.stringify({
       queue: q.map(slim), idx, time: audio.currentTime || resumeAt || 0,
-      shuffle: app.shuffle, repeat: app.repeat, volume: player.volume, nowOpen: app.nowOpen,
+      shuffle: app.shuffle, repeat: app.repeat, volume: player.volume, nowOpen: app.nowOpen, radio: app.radio,
     }));
   } catch { /* stockage plein ou interdit : tant pis, ce n'est qu'un confort */ }
 }
@@ -151,7 +152,7 @@ export function restorePlayer(uid) {
   try { s = JSON.parse(localStorage.getItem(storeKey)); } catch { return; }
   if (!s?.queue?.length || !(s.idx >= 0 && s.idx < s.queue.length)) return;
   app.queue = s.queue; app.idx = s.idx; app.current = s.queue[s.idx];
-  app.shuffle = !!s.shuffle; app.nowOpen = !!s.nowOpen;
+  app.shuffle = !!s.shuffle; app.nowOpen = !!s.nowOpen; app.radio = !!s.radio;
   app.repeat = ['off', 'all', 'one'].includes(s.repeat) ? s.repeat : 'off';
   audio.loop = app.repeat === 'one';
   if (typeof s.volume === 'number') { player.volume = s.volume; audio.volume = s.volume; }
@@ -214,12 +215,43 @@ export async function playIndex(i, at = 0) {
   persist();
   if (firstPlay) { firstPlay = false; app.nowOpen = true; }
   // Prépare la suite pour qu'il n'y ait aucune attente : les 2 prochains de la file.
-  q.slice(i + 1, i + 3).forEach((n) => api(`/tracks/${encodeURIComponent(n.ref)}/prefetch`, { method: 'POST' }).catch(() => {}));
+  if (app.radio) refreshUpcoming(t);
+  else prefetchNext(i);
 }
 
+function prefetchNext(i) {
+  app.queue.slice(i + 1, i + 3).forEach((n) => api(`/tracks/${encodeURIComponent(n.ref)}/prefetch`, { method: 'POST' }).catch(() => {}));
+}
+
+// Une playlist, un album : la file est exactement cette liste.
 export function playList(list, i = 0) {
+  app.radio = false;
   app.queue = [...list];
   playIndex(i);
+}
+
+// Un titre choisi seul (résultat de recherche) : la suite, ce sont des titres similaires, pas le reste des résultats.
+export function playRadio(t) {
+  app.radio = true;
+  app.queue = [t];
+  playIndex(0);
+}
+
+// Mode radio : à chaque nouveau titre, les suggestions à venir sont recalculées à partir de lui.
+// Ce que l'utilisateur a ajouté lui-même à la file (sans « reason ») est conservé, devant.
+let refreshToken = 0;
+async function refreshUpcoming(t) {
+  const token = ++refreshToken;
+  let recs;
+  try { recs = await api(`/tracks/${encodeURIComponent(t.ref)}/next?n=8`); } catch { return; }
+  if (token !== refreshToken || app.current !== t) return;
+  const at = app.queue.indexOf(t);
+  if (at < 0) return;
+  const kept = app.queue.slice(at + 1).filter((x) => !x.reason);
+  const have = new Set([...app.queue.slice(0, at + 1), ...kept].map((x) => x.ref));
+  const fresh = recs.filter((r) => !have.has(r.ref));
+  app.queue = [...app.queue.slice(0, at + 1), ...kept, ...fresh];
+  prefetchNext(at);
 }
 
 // Position « de référence » : le titre demandé s'il y en a un en attente (clics rapides sur Suivant).
@@ -238,7 +270,8 @@ export async function next(auto = false) {
   if (!app.current) return;
   // Fin de la file : lecture automatique de recommandations, comme Spotify.
   try {
-    const recs = await api(`/tracks/${encodeURIComponent(app.current.ref)}/next?n=6`);
+    const recs = await api(`/tracks/${encodeURIComponent(app.current.ref)}/next?n=8`);
+    app.radio = true;
     app.queue.push(...recs);
     playIndex(at + 1);
   } catch {
